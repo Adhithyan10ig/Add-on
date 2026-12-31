@@ -6,9 +6,13 @@
   --text: #1d2140;
   --muted: #646a86;
   --primary: #4f46e5;
+  --primary-hover: #4338ca;
   --accent: #0ea5a4;
+  --accent-hover: #0d9488;
   --danger: #dc2626;
+  --danger-hover: #b91c1c;
   --border: #e3e5f0;
+  --focus-ring: #4f46e5;
 }
 
 body.dark {
@@ -17,8 +21,11 @@ body.dark {
   --text: #eceefa;
   --muted: #a3a8c3;
   --primary: #818cf8;
+  --primary-hover: #6366f1;
   --accent: #2dd4bf;
+  --accent-hover: #14b8a6;
   --border: #2e3252;
+  --focus-ring: #a5b4fc;
 }
 
 * {
@@ -61,6 +68,11 @@ nav {
   font-size: 1.3rem;
   color: var(--primary);
   text-decoration: none;
+  transition: color 0.15s ease;
+}
+
+.logo:hover {
+  color: var(--primary-hover);
 }
 
 .links {
@@ -75,12 +87,31 @@ nav {
   text-decoration: none;
   padding: 6px 10px;
   border-radius: 8px;
+  transition: background-color 0.15s ease, color 0.15s ease;
 }
 
 .links a:hover,
 .links a.active {
   background: var(--primary);
   color: #fff;
+}
+
+.links a:active,
+.logo:active {
+  opacity: 0.85;
+}
+
+.links a:focus-visible,
+.logo:focus-visible,
+a.card:focus-visible,
+.btn:focus-visible,
+button:focus-visible,
+input:focus-visible,
+textarea:focus-visible,
+select:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--focus-ring) 22%, transparent);
 }
 
 nav > div {
@@ -138,6 +169,11 @@ h2 {
   color: #4f46e5;
 }
 
+.hero .btn:hover:not(:disabled) {
+  background: #eef2ff;
+  color: #4338ca;
+}
+
 .grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
@@ -163,6 +199,11 @@ a.card:hover {
   border-color: var(--primary);
 }
 
+a.card:active {
+  transform: translateY(-1px);
+  border-color: var(--primary-hover);
+}
+
 .stat {
   font-size: 2rem;
   font-weight: 800;
@@ -184,6 +225,20 @@ select {
   background: var(--card);
   color: var(--text);
   font: inherit;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+input:hover:not(:disabled),
+textarea:hover:not(:disabled),
+select:hover:not(:disabled) {
+  border-color: var(--primary);
+}
+
+input:disabled,
+textarea:disabled,
+select:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
 }
 
 textarea {
@@ -203,14 +258,39 @@ button {
   font-weight: 600;
   cursor: pointer;
   text-decoration: none;
+  transition: background-color 0.15s ease, opacity 0.15s ease;
+}
+
+.btn:hover:not(:disabled),
+button:hover:not(:disabled) {
+  background: var(--primary-hover);
+}
+
+.btn:active:not(:disabled),
+button:active:not(:disabled) {
+  opacity: 0.9;
+}
+
+.btn:disabled,
+button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
 }
 
 button.secondary {
   background: var(--accent);
 }
 
+button.secondary:hover:not(:disabled) {
+  background: var(--accent-hover);
+}
+
 button.danger {
   background: var(--danger);
+}
+
+button.danger:hover:not(:disabled) {
+  background: var(--danger-hover);
 }
 
 .row {

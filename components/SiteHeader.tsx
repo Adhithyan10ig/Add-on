@@ -13,6 +13,7 @@ const NAV_ITEMS = [
   { href: "/progress", label: "Progress" },
   { href: "/assistant", label: "Assistant" },
   { href: "/about", label: "About" },
+  { href: "/login", label: "Login" },
 ];
 
 export default function SiteHeader() {

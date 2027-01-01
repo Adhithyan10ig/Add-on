@@ -1,16 +1,22 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { readStore, Task } from "@/lib/storage";
+import type { Task } from "@/lib/storage";
 
 export default function ProgressClient() {
   const [tasks, setTasks] = useState<Task[]>([]);
 
   useEffect(() => {
-    const id = requestAnimationFrame(() => {
-      setTasks(readStore<Task>("tasks"));
-    });
-    return () => cancelAnimationFrame(id);
+    let active = true;
+    fetch("/api/tasks")
+      .then((r) => (r.ok ? r.json() : []))
+      .then((data: Task[]) => {
+        if (active) setTasks(data);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
   }, []);
 
   const done = tasks.filter((t) => t.done);

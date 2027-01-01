@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { newId, Question, readStore, writeStore } from "@/lib/storage";
+import type { Question } from "@/lib/storage";
 
 export default function QuestionsClient() {
   const [questions, setQuestions] = useState<Question[]>([]);
@@ -12,32 +12,43 @@ export default function QuestionsClient() {
   const [revealed, setRevealed] = useState<Record<string, boolean>>({});
 
   useEffect(() => {
-    const id = requestAnimationFrame(() => {
-      setQuestions(readStore<Question>("questions"));
-    });
-    return () => cancelAnimationFrame(id);
+    let active = true;
+    fetch("/api/questions")
+      .then((r) => (r.ok ? r.json() : []))
+      .then((data: Question[]) => {
+        if (active) setQuestions(data);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
   }, []);
 
-  function persist(next: Question[]) {
-    setQuestions(next);
-    writeStore("questions", next);
-  }
-
-  function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
+  async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    const next: Question[] = [
-      {
-        id: newId(),
+    const res = await fetch("/api/questions", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
         subject: subject.trim(),
         question: question.trim(),
         answer: answer.trim(),
-      },
-      ...questions,
-    ];
-    persist(next);
+      }),
+    });
+    if (!res.ok) return;
+    const created: Question = await res.json();
+    setQuestions((prev) => [created, ...prev]);
     setSubject("");
     setQuestion("");
     setAnswer("");
+  }
+
+  async function handleDelete(id: string) {
+    const res = await fetch(`/api/questions?id=${encodeURIComponent(id)}`, {
+      method: "DELETE",
+    });
+    if (!res.ok) return;
+    setQuestions((prev) => prev.filter((x) => x.id !== id));
   }
 
   const subjects = [...new Set(questions.map((q) => q.subject))];
@@ -113,9 +124,7 @@ export default function QuestionsClient() {
                 <button
                   type="button"
                   className="danger"
-                  onClick={() =>
-                    persist(questions.filter((x) => x.id !== q.id))
-                  }
+                  onClick={() => handleDelete(q.id)}
                 >
                   Delete
                 </button>

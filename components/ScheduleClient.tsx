@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { newId, readStore, Task, writeStore } from "@/lib/storage";
+import type { Task } from "@/lib/storage";
 
 export default function ScheduleClient() {
   const [tasks, setTasks] = useState<Task[]>([]);
@@ -11,35 +11,56 @@ export default function ScheduleClient() {
   const [hours, setHours] = useState("1");
 
   useEffect(() => {
-    const id = requestAnimationFrame(() => {
-      setTasks(readStore<Task>("tasks"));
-    });
-    return () => cancelAnimationFrame(id);
+    let active = true;
+    fetch("/api/tasks")
+      .then((r) => (r.ok ? r.json() : []))
+      .then((data: Task[]) => {
+        if (active) setTasks(data);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
   }, []);
 
-  function persist(next: Task[]) {
-    setTasks(next);
-    writeStore("tasks", next);
-  }
-
-  function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
+  async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    const next: Task[] = [
-      ...tasks,
-      {
-        id: newId(),
+    const res = await fetch("/api/tasks", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
         subject: subject.trim(),
         topic: topic.trim(),
         when,
         hours: Number(hours),
-        done: false,
-      },
-    ];
-    persist(next);
+      }),
+    });
+    if (!res.ok) return;
+    const created: Task = await res.json();
+    setTasks((prev) => [...prev, created]);
     setSubject("");
     setTopic("");
     setWhen("");
     setHours("1");
+  }
+
+  async function handleToggle(t: Task) {
+    const res = await fetch("/api/tasks", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id: t.id, done: !t.done }),
+    });
+    if (!res.ok) return;
+    const updated: Task = await res.json();
+    setTasks((prev) => prev.map((x) => (x.id === updated.id ? updated : x)));
+  }
+
+  async function handleDelete(id: string) {
+    const res = await fetch(`/api/tasks?id=${encodeURIComponent(id)}`, {
+      method: "DELETE",
+    });
+    if (!res.ok) return;
+    setTasks((prev) => prev.filter((x) => x.id !== id));
   }
 
   const sorted = [...tasks].sort((a, b) => a.when.localeCompare(b.when));
@@ -106,20 +127,14 @@ export default function ScheduleClient() {
                   <button
                     type="button"
                     className="secondary"
-                    onClick={() =>
-                      persist(
-                        tasks.map((x) =>
-                          x.id === t.id ? { ...x, done: !x.done } : x
-                        )
-                      )
-                    }
+                    onClick={() => handleToggle(t)}
                   >
                     {t.done ? "Undo" : "Mark done"}
                   </button>
                   <button
                     type="button"
                     className="danger"
-                    onClick={() => persist(tasks.filter((x) => x.id !== t.id))}
+                    onClick={() => handleDelete(t.id)}
                   >
                     Delete
                   </button>

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Note, Question, readStore, Task } from "@/lib/storage";
+import type { Note, Question, Task } from "@/lib/storage";
 
 export default function HomeStats() {
   const [counts, setCounts] = useState({
@@ -11,17 +11,24 @@ export default function HomeStats() {
   });
 
   useEffect(() => {
-    const id = requestAnimationFrame(() => {
-      const notes = readStore<Note>("notes");
-      const questions = readStore<Question>("questions");
-      const tasks = readStore<Task>("tasks");
-      setCounts({
-        notes: notes.length,
-        questions: questions.length,
-        pending: tasks.filter((t) => !t.done).length,
-      });
-    });
-    return () => cancelAnimationFrame(id);
+    let active = true;
+    Promise.all([
+      fetch("/api/notes").then((r) => (r.ok ? r.json() : [])),
+      fetch("/api/questions").then((r) => (r.ok ? r.json() : [])),
+      fetch("/api/tasks").then((r) => (r.ok ? r.json() : [])),
+    ])
+      .then(([notes, questions, tasks]: [Note[], Question[], Task[]]) => {
+        if (!active) return;
+        setCounts({
+          notes: notes.length,
+          questions: questions.length,
+          pending: tasks.filter((t) => !t.done).length,
+        });
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
   }, []);
 
   return (

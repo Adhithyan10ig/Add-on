@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { readStore, Task } from "@/lib/storage";
+import type { Task } from "@/lib/storage";
 
 const STOP = new Set(
   "the a an and or of to in is are was were be been for on with as by at it its this that these those from which can will has have had not but they their into also such than then".split(
@@ -94,8 +94,10 @@ export default function AssistantClient() {
     });
   }
 
-  function handlePlan() {
-    const pending = readStore<Task>("tasks")
+  async function handlePlan() {
+    const res = await fetch("/api/tasks");
+    const allTasks: Task[] = res.ok ? await res.json() : [];
+    const pending = allTasks
       .filter((t) => !t.done)
       .sort((a, b) => a.when.localeCompare(b.when))
       .slice(0, 3);

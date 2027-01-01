@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { newId, Note, readStore, writeStore } from "@/lib/storage";
+import type { Note } from "@/lib/storage";
 
 export default function NotesClient() {
   const [notes, setNotes] = useState<Note[]>([]);
@@ -11,37 +11,44 @@ export default function NotesClient() {
   const [query, setQuery] = useState("");
 
   useEffect(() => {
-    const id = requestAnimationFrame(() => {
-      setNotes(readStore<Note>("notes"));
-    });
-    return () => cancelAnimationFrame(id);
+    let active = true;
+    fetch("/api/notes")
+      .then((r) => (r.ok ? r.json() : []))
+      .then((data: Note[]) => {
+        if (active) setNotes(data);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
   }, []);
 
-  function persist(next: Note[]) {
-    setNotes(next);
-    writeStore("notes", next);
-  }
-
-  function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
+  async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    const next: Note[] = [
-      {
-        id: newId(),
+    const res = await fetch("/api/notes", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
         title: title.trim(),
         subject: subject.trim(),
         body: body.trim(),
-      },
-      ...notes,
-    ];
-    persist(next);
+      }),
+    });
+    if (!res.ok) return;
+    const created: Note = await res.json();
+    setNotes((prev) => [created, ...prev]);
     setTitle("");
     setSubject("");
     setBody("");
   }
 
-  function handleDelete(id: string) {
+  async function handleDelete(id: string) {
     if (!confirm("Delete this note?")) return;
-    persist(notes.filter((x) => x.id !== id));
+    const res = await fetch(`/api/notes?id=${encodeURIComponent(id)}`, {
+      method: "DELETE",
+    });
+    if (!res.ok) return;
+    setNotes((prev) => prev.filter((x) => x.id !== id));
   }
 
   function handleExport() {
@@ -60,22 +67,15 @@ export default function NotesClient() {
     try {
       const data: unknown = JSON.parse(await file.text());
       if (!Array.isArray(data)) throw new Error("Invalid format");
-      const valid = data
-        .filter(
-          (n): n is Partial<Note> & { title: string; body: string } =>
-            Boolean(n) &&
-            typeof n === "object" &&
-            typeof (n as Note).title === "string" &&
-            typeof (n as Note).body === "string"
-        )
-        .map((n) => ({
-          id: newId(),
-          title: n.title,
-          subject: String(n.subject || "General"),
-          body: n.body,
-        }));
-      persist([...valid, ...notes]);
-      alert(`Imported ${valid.length} note(s).`);
+      const res = await fetch("/api/notes", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(data),
+      });
+      if (!res.ok) throw new Error("Import failed");
+      const result: { imported: number; notes: Note[] } = await res.json();
+      setNotes(result.notes);
+      alert(`Imported ${result.imported} note(s).`);
     } catch {
       alert("That file is not a valid StudySync notes file.");
     }
